@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Valor da Hora - Controle de Horas e Apuração Salarial</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M32 21v12l8 5' fill='none' stroke='%2310b981' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
@@ -15,8 +15,8 @@
   <div id="authGate" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 z-50">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6">
       <div class="text-center space-y-2">
-        <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto">
-          <img src="img/logo.svg" alt="Valor da Hora" class="w-16 h-16 rounded-2xl shadow-md">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center mx-auto shadow-md">
+          <i class="fa-solid fa-clock text-3xl text-white"></i>
         </div>
         <h2 class="text-2xl font-bold text-white">Ativação do Sistema</h2>
         <p class="text-xs text-slate-400">Valor da Hora • Licença Oficial Online (1 Dispositivo)</p>
@@ -47,7 +47,7 @@
 
       <div class="border-t border-slate-800 pt-4 text-center space-y-2">
         <p class="text-[11px] text-slate-500">Precisa transferir sua licença para outro aparelho ou adquirir uma chave?</p>
-        <a href="https://wa.me/5584999999999?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20com%20minha%20licen%C3%A7a%20do%20sistema%20Valor%20da%20Hora." target="_blank" class="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium">
+        <a href="https://wa.me/5584981240144?text=Ol%C3%A1%2C%20preciso%20de%20suporte%20com%20minha%20licen%C3%A7a%20do%20sistema%20Valor%20da%20Hora." target="_blank" class="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium">
           <i class="fa-brands fa-whatsapp"></i> Suporte / Transferência de Licença
         </a>
         <p class="text-[10px] text-slate-600 pt-2">Desenvolvido por Wallace F. Pontes</p>
@@ -59,7 +59,9 @@
   <header class="bg-slate-800 border-b border-slate-700 py-4 px-6 shadow-lg">
     <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
       <div class="flex items-center gap-3">
-        <img src="img/logo.svg" alt="Valor da Hora" class="w-12 h-12 rounded-xl shadow-md">
+        <div class="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shrink-0">
+          <i class="fa-solid fa-clock text-2xl text-white"></i>
+        </div>
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-2xl font-bold tracking-tight text-white">Valor da Hora</h1>
@@ -357,7 +359,9 @@
             <p id="modalWorkerName" class="text-slate-600 font-medium text-sm">Profissional: N/A</p>
           </div>
           <div class="text-right flex items-center gap-3">
-            <img src="img/logo.svg" alt="Valor da Hora" class="w-10 h-10 rounded-lg">
+            <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-clock text-xl text-white"></i>
+            </div>
             <div>
               <h2 class="text-lg font-bold text-indigo-700">Valor da Hora</h2>
               <p class="text-xs text-slate-500">Emitido em: <span id="modalDate"></span></p>
