@@ -115,6 +115,35 @@
     </div>
   </div>
 
+  <!-- Barra de Filtro por Mês / Semana (Intervalo de Datas) -->
+  <div class="bg-slate-900/90 border-b border-slate-800 py-3 px-4 sm:px-6">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-end justify-between gap-3">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Filtrar por Mês</label>
+          <input type="month" id="filterMonth" onchange="onFilterMonthChange()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Data Inicial (Semana / Período)</label>
+          <input type="date" id="filterStartDate" onchange="onFilterRangeChange()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Data Final</label>
+          <input type="date" id="filterEndDate" onchange="onFilterRangeChange()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <button onclick="setCurrentWeekFilter()" class="bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <i class="fa-solid fa-calendar-week mr-1"></i> Semana Atual
+        </button>
+        <button onclick="clearDateFilters()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          Todos os Períodos
+        </button>
+      </div>
+      <div id="activeFilterLabel" class="text-xs text-indigo-300 font-medium">
+        Período: Todos os lançamentos
+      </div>
+    </div>
+  </div>
+
   <!-- Alerta se cliente atual estiver inativo -->
   <div id="inactiveClientBanner" class="hidden bg-amber-950/70 border-b border-amber-700/60 py-2 px-6 text-center text-xs text-amber-200">
     <i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1"></i>
@@ -143,15 +172,9 @@
           <input type="text" id="reportTitle" oninput="saveCurrentClientData()" placeholder="Ex: Relatório de Horas - Maio/2026" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Valor da Hora (R$)</label>
-            <input type="number" step="0.01" id="hourlyRate" oninput="saveCurrentClientData(); render();" placeholder="25.00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Bonificação (R$)</label>
-            <input type="number" step="0.01" id="bonusAmount" oninput="saveCurrentClientData(); render();" placeholder="0.00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-          </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Valor da Hora (R$)</label>
+          <input type="number" step="0.01" id="hourlyRate" oninput="saveCurrentClientData(); render();" placeholder="25.00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
         </div>
       </div>
 
@@ -196,6 +219,45 @@
 
         <button id="saveEntryBtn" onclick="saveEntry()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg text-sm shadow transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-plus"></i> Adicionar Turno
+        </button>
+      </div>
+
+      <!-- Novo / Editar Lançamento de Bonificação -->
+      <div id="bonusFormCard" class="bg-slate-800 border border-emerald-900/60 rounded-2xl p-5 shadow-sm space-y-4 transition">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h2 id="bonusFormTitle" class="text-lg font-semibold text-emerald-300 flex items-center gap-2">
+            <i class="fa-solid fa-award text-emerald-400"></i> Lançar Bonificação
+          </h2>
+          <button id="cancelEditBonusBtn" onclick="cancelEditBonus()" class="hidden text-xs text-amber-400 hover:text-amber-300 font-semibold">
+            Cancelar Edição
+          </button>
+        </div>
+
+        <input type="hidden" id="editingBonusId" value="">
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Data da Bonificação</label>
+            <input type="date" id="bonusDate" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Valor (R$)</label>
+            <input type="number" step="0.01" min="0" id="bonusItemAmount" placeholder="0.00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">O que é / Motivo da Bonificação</label>
+          <input type="text" id="bonusReason" placeholder="Ex: Meta batida, Entrega antecipada, Prêmio..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Por que recebeu / Detalhamento (Opcional)</label>
+          <textarea id="bonusDetails" rows="2" placeholder="Ex: Finalizou o projeto 3 dias antes do prazo com zero retrabalho..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <button id="saveBonusBtn" onclick="saveBonus()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm shadow transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-plus"></i> Registrar Bonificação
         </button>
       </div>
 
@@ -295,6 +357,33 @@
         </div>
       </div>
 
+      <!-- Tabela de Bonificações -->
+      <div class="bg-slate-800 border border-emerald-900/50 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-700 pb-3">
+          <h2 class="text-lg font-semibold text-emerald-300 flex items-center gap-2">
+            <i class="fa-solid fa-award text-emerald-400"></i> Bonificações Registradas
+          </h2>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
+            <input type="checkbox" id="showInactiveBonuses" checked onchange="render()" class="rounded bg-slate-900 border-slate-600 text-emerald-600 focus:ring-0">
+            <span>Exibir bonificações inativas</span>
+          </label>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-slate-300">
+            <thead class="bg-slate-900 text-xs text-slate-400 uppercase">
+              <tr>
+                <th class="p-3">Data / Status</th>
+                <th class="p-3">Motivo / Detalhamento</th>
+                <th class="p-3 text-right">Valor</th>
+                <th class="p-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="bonusesTableBody" class="divide-y divide-slate-700"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Tabela de Descontos -->
       <div class="bg-slate-800 border border-rose-900/50 rounded-2xl p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-700 pb-3">
@@ -357,6 +446,7 @@
             <h1 id="modalReportTitle" class="text-2xl font-bold text-slate-900">Relatório de Horas</h1>
             <p id="modalClientName" class="text-indigo-700 font-bold text-sm mt-0.5">Cliente / Projeto: N/A</p>
             <p id="modalWorkerName" class="text-slate-600 font-medium text-sm">Profissional: N/A</p>
+            <p id="modalPeriodLabel" class="text-slate-500 text-xs mt-0.5">Período: Todos os lançamentos</p>
           </div>
           <div class="text-right flex items-center gap-3">
             <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
@@ -383,8 +473,22 @@
           <tbody id="modalTableBody" class="divide-y divide-slate-200"></tbody>
         </table>
 
+        <div id="modalBonusesSection" class="mb-6 hidden">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">2. Detalhamento de Bonificações</h3>
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-emerald-50 border-b border-emerald-200 text-emerald-800 uppercase">
+                <th class="py-2 px-3 w-28">Data</th>
+                <th class="py-2 px-3">Motivo e Detalhamento</th>
+                <th class="py-2 px-3 text-right w-32">Valor Bonificado</th>
+              </tr>
+            </thead>
+            <tbody id="modalBonusesBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+
         <div id="modalDiscountsSection" class="mb-6 hidden">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700 mb-2">2. Detalhamento de Descontos / Adiantamentos</h3>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700 mb-2">3. Detalhamento de Descontos / Adiantamentos</h3>
           <table class="w-full text-left text-xs border-collapse">
             <thead>
               <tr class="bg-rose-50 border-b border-rose-200 text-rose-800 uppercase">
@@ -411,9 +515,9 @@
               <span>Subtotal Horas:</span>
               <span id="modalGross">R$ 0,00</span>
             </div>
-            <div class="flex justify-between text-slate-600">
-              <span>Bonificação (+):</span>
-              <span id="modalBonus">R$ 0,00</span>
+            <div class="flex justify-between text-emerald-700 font-medium">
+              <span>Total Bonificações (+):</span>
+              <span id="modalBonus">+ R$ 0,00</span>
             </div>
             <div class="flex justify-between text-rose-700 font-medium">
               <span>Total Descontos (-):</span>
