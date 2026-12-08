@@ -13,6 +13,18 @@ if (!appState) {
   };
 
   const defaultId = 'client_' + Date.now();
+  const initialBonuses = [];
+  if (Number(legacySettings.bonusAmount) > 0) {
+    initialBonuses.push({
+      id: Date.now() + 1,
+      date: new Date().toISOString().slice(0, 10),
+      amount: Number(legacySettings.bonusAmount),
+      reason: 'Bonificação inicial',
+      details: 'Importada das configurações anteriores',
+      active: true
+    });
+  }
+
   appState = {
     activeClientId: defaultId,
     clients: [
@@ -23,8 +35,8 @@ if (!appState) {
         workerName: legacySettings.workerName || '',
         reportTitle: legacySettings.reportTitle || 'Relatório de Horas Trabalhadas',
         hourlyRate: legacySettings.hourlyRate || 0,
-        bonusAmount: legacySettings.bonusAmount || 0,
         entries: legacyEntries.map(e => ({ ...e, active: e.active !== false })),
+        bonuses: initialBonuses,
         discounts: []
       }
     ]
@@ -32,11 +44,26 @@ if (!appState) {
   persistState();
 }
 
-appState.clients.forEach(c => {
+appState.clients.forEach((c, idx) => {
   if (c.active === undefined) c.active = true;
   if (!Array.isArray(c.entries)) c.entries = [];
+  if (!Array.isArray(c.bonuses)) c.bonuses = [];
   if (!Array.isArray(c.discounts)) c.discounts = [];
+
+  if (Number(c.bonusAmount) > 0 && c.bonuses.length === 0) {
+    c.bonuses.push({
+      id: Date.now() + idx + 10,
+      date: new Date().toISOString().slice(0, 10),
+      amount: Number(c.bonusAmount),
+      reason: 'Bonificação',
+      details: 'Convertida do campo anterior',
+      active: true
+    });
+    delete c.bonusAmount;
+  }
+
   c.entries.forEach(e => { if (e.active === undefined) e.active = true; });
+  c.bonuses.forEach(b => { if (b.active === undefined) b.active = true; });
   c.discounts.forEach(d => { if (d.active === undefined) d.active = true; });
 });
 
@@ -55,13 +82,115 @@ function getActiveClient() {
 
 document.addEventListener('DOMContentLoaded', () => {
   checkLicenseOnBoot();
-  document.getElementById('entryDate').valueAsDate = new Date();
-  document.getElementById('discountDate').valueAsDate = new Date();
+  const todayStr = getLocalDateString(new Date());
+  document.getElementById('entryDate').value = todayStr;
+  document.getElementById('bonusDate').value = todayStr;
+  document.getElementById('discountDate').value = todayStr;
   renderClientSelector();
   loadActiveClientToUI();
+  updateFilterLabel();
   render();
 });
 
+function getLocalDateString(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// =========================================================================
+// FILTRO POR MÊS E INTERVALO DE DATAS (SEMANA / PERÍODO)
+// =========================================================================
+function onFilterMonthChange() {
+  const monthVal = document.getElementById('filterMonth').value;
+  if (monthVal) {
+    const [year, month] = monthVal.split('-').map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const lastDay = new Date(year, month, 0);
+    document.getElementById('filterStartDate').value = getLocalDateString(firstDay);
+    document.getElementById('filterEndDate').value = getLocalDateString(lastDay);
+  }
+  updateFilterLabel();
+  render();
+}
+
+function onFilterRangeChange() {
+  document.getElementById('filterMonth').value = '';
+  updateFilterLabel();
+  render();
+}
+
+function setCurrentWeekFilter() {
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0 = Domingo
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+
+  document.getElementById('filterMonth').value = '';
+  document.getElementById('filterStartDate').value = getLocalDateString(monday);
+  document.getElementById('filterEndDate').value = getLocalDateString(sunday);
+  updateFilterLabel();
+  render();
+}
+
+function clearDateFilters() {
+  document.getElementById('filterMonth').value = '';
+  document.getElementById('filterStartDate').value = '';
+  document.getElementById('filterEndDate').value = '';
+  updateFilterLabel();
+  render();
+}
+
+function getActiveDateFilter() {
+  const monthVal = document.getElementById('filterMonth').value;
+  const startDate = document.getElementById('filterStartDate').value;
+  const endDate = document.getElementById('filterEndDate').value;
+  return { monthVal, startDate, endDate };
+}
+
+function isDateInActiveFilter(dateStr) {
+  if (!dateStr) return false;
+  const { monthVal, startDate, endDate } = getActiveDateFilter();
+
+  if (monthVal && !startDate && !endDate) {
+    return dateStr.startsWith(monthVal);
+  }
+  if (startDate && dateStr < startDate) {
+    return false;
+  }
+  if (endDate && dateStr > endDate) {
+    return false;
+  }
+  return true;
+}
+
+function getFilterDescription() {
+  const { monthVal, startDate, endDate } = getActiveDateFilter();
+  if (startDate && endDate) {
+    return `Período: ${formatDate(startDate)} até ${formatDate(endDate)}`;
+  }
+  if (startDate) {
+    return `Período: a partir de ${formatDate(startDate)}`;
+  }
+  if (endDate) {
+    return `Período: até ${formatDate(endDate)}`;
+  }
+  if (monthVal) {
+    const [y, m] = monthVal.split('-');
+    return `Período: Mês ${m}/${y}`;
+  }
+  return 'Período: Todos os lançamentos';
+}
+
+function updateFilterLabel() {
+  document.getElementById('activeFilterLabel').innerText = getFilterDescription();
+}
+
+// =========================================================================
+// CLIENTES
+// =========================================================================
 function renderClientSelector() {
   const select = document.getElementById('clientSelect');
   const showInactive = document.getElementById('showInactiveClients').checked;
@@ -94,7 +223,6 @@ function loadActiveClientToUI() {
   document.getElementById('workerName').value = client.workerName || '';
   document.getElementById('reportTitle').value = client.reportTitle || 'Relatório de Horas Trabalhadas';
   document.getElementById('hourlyRate').value = client.hourlyRate || '';
-  document.getElementById('bonusAmount').value = client.bonusAmount || '';
   document.getElementById('tableClientBadge').innerText = client.name;
 
   const isInactive = client.active === false;
@@ -118,12 +246,12 @@ function saveCurrentClientData() {
   client.workerName = document.getElementById('workerName').value;
   client.reportTitle = document.getElementById('reportTitle').value || 'Relatório de Horas Trabalhadas';
   client.hourlyRate = parseFloat(document.getElementById('hourlyRate').value) || 0;
-  client.bonusAmount = parseFloat(document.getElementById('bonusAmount').value) || 0;
   persistState();
 }
 
 function switchClient() {
   cancelEditEntry();
+  cancelEditBonus();
   cancelEditDiscount();
   const selectedId = document.getElementById('clientSelect').value;
   appState.activeClientId = selectedId;
@@ -145,8 +273,8 @@ function addNewClient() {
     workerName: currentClient ? currentClient.workerName : '',
     reportTitle: `Relatório de Horas - ${name.trim()}`,
     hourlyRate: 0,
-    bonusAmount: 0,
     entries: [],
+    bonuses: [],
     discounts: []
   });
   appState.activeClientId = newId;
@@ -191,6 +319,9 @@ function toggleCurrentClientStatus() {
   render();
 }
 
+// =========================================================================
+// TURNOS
+// =========================================================================
 function saveEntry() {
   const client = getActiveClient();
   if (!client) return;
@@ -299,6 +430,104 @@ function toggleEntryStatus(id) {
   render();
 }
 
+// =========================================================================
+// BONIFICAÇÕES DETALHADAS
+// =========================================================================
+function saveBonus() {
+  const client = getActiveClient();
+  if (!client) return;
+
+  const editingId = document.getElementById('editingBonusId').value;
+  const date = document.getElementById('bonusDate').value;
+  const amount = parseFloat(document.getElementById('bonusItemAmount').value) || 0;
+  const reason = document.getElementById('bonusReason').value.trim();
+  const details = document.getElementById('bonusDetails').value.trim();
+
+  if (!date || amount <= 0 || !reason) {
+    alert('Por favor, preencha a data da bonificação, um valor maior que zero e o motivo/o que é a bonificação.');
+    return;
+  }
+
+  if (editingId) {
+    const bns = client.bonuses.find(b => String(b.id) === String(editingId));
+    if (bns) {
+      bns.date = date;
+      bns.amount = amount;
+      bns.reason = reason;
+      bns.details = details;
+      bns.updatedAt = new Date().toISOString();
+    }
+    cancelEditBonus();
+  } else {
+    client.bonuses.push({
+      id: Date.now(),
+      date,
+      amount,
+      reason,
+      details,
+      active: true
+    });
+    resetBonusInputs();
+  }
+
+  persistState();
+  render();
+}
+
+function editBonus(id) {
+  const client = getActiveClient();
+  if (!client) return;
+  const bns = client.bonuses.find(b => b.id === id);
+  if (!bns) return;
+
+  document.getElementById('editingBonusId').value = bns.id;
+  document.getElementById('bonusDate').value = bns.date;
+  document.getElementById('bonusItemAmount').value = bns.amount;
+  document.getElementById('bonusReason').value = bns.reason;
+  document.getElementById('bonusDetails').value = bns.details || '';
+
+  document.getElementById('bonusFormCard').classList.add('border-amber-500/70');
+  document.getElementById('bonusFormTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-400"></i> Editando Bonificação';
+  document.getElementById('cancelEditBonusBtn').classList.remove('hidden');
+
+  const btn = document.getElementById('saveBonusBtn');
+  btn.className = 'w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2.5 rounded-lg text-sm shadow transition flex items-center justify-center gap-2';
+  btn.innerHTML = '<i class="fa-solid fa-check"></i> Salvar Bonificação';
+
+  document.getElementById('bonusFormCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function cancelEditBonus() {
+  document.getElementById('editingBonusId').value = '';
+  document.getElementById('bonusFormCard').classList.remove('border-amber-500/70');
+  document.getElementById('bonusFormTitle').innerHTML = '<i class="fa-solid fa-award text-emerald-400"></i> Lançar Bonificação';
+  document.getElementById('cancelEditBonusBtn').classList.add('hidden');
+
+  const btn = document.getElementById('saveBonusBtn');
+  btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm shadow transition flex items-center justify-center gap-2';
+  btn.innerHTML = '<i class="fa-solid fa-plus"></i> Registrar Bonificação';
+  resetBonusInputs();
+}
+
+function resetBonusInputs() {
+  document.getElementById('bonusItemAmount').value = '';
+  document.getElementById('bonusReason').value = '';
+  document.getElementById('bonusDetails').value = '';
+}
+
+function toggleBonusStatus(id) {
+  const client = getActiveClient();
+  if (!client) return;
+  const bns = client.bonuses.find(b => b.id === id);
+  if (!bns) return;
+  bns.active = bns.active === false ? true : false;
+  persistState();
+  render();
+}
+
+// =========================================================================
+// DESCONTOS
+// =========================================================================
 function saveDiscount() {
   const client = getActiveClient();
   if (!client) return;
@@ -391,11 +620,14 @@ function toggleDiscountStatus(id) {
   render();
 }
 
+// =========================================================================
+// BACKUP E RESTAURO
+// =========================================================================
 function exportBackup() {
   saveCurrentClientData();
   const backupData = {
     app: 'Valor da Hora',
-    version: '4.0-supabase-secure',
+    version: '4.1-period-and-bonuses',
     exportedAt: new Date().toISOString(),
     state: appState
   };
@@ -422,11 +654,24 @@ function importBackup(event) {
       const imported = JSON.parse(e.target.result);
       if (imported && imported.state && Array.isArray(imported.state.clients)) {
         if (confirm('Isso substituirá todos os clientes e registros atuais pelos dados do backup. Deseja continuar?')) {
-          imported.state.clients.forEach(c => {
+          imported.state.clients.forEach((c, idx) => {
             if (c.active === undefined) c.active = true;
             if (!Array.isArray(c.entries)) c.entries = [];
+            if (!Array.isArray(c.bonuses)) c.bonuses = [];
             if (!Array.isArray(c.discounts)) c.discounts = [];
+            if (Number(c.bonusAmount) > 0 && c.bonuses.length === 0) {
+              c.bonuses.push({
+                id: Date.now() + idx + 20,
+                date: new Date().toISOString().slice(0, 10),
+                amount: Number(c.bonusAmount),
+                reason: 'Bonificação',
+                details: 'Convertida do backup anterior',
+                active: true
+              });
+              delete c.bonusAmount;
+            }
             c.entries.forEach(en => { if (en.active === undefined) en.active = true; });
+            c.bonuses.forEach(bn => { if (bn.active === undefined) bn.active = true; });
             c.discounts.forEach(di => { if (di.active === undefined) di.active = true; });
           });
           appState = imported.state;
@@ -447,35 +692,45 @@ function importBackup(event) {
   reader.readAsText(file);
 }
 
+// =========================================================================
+// RENDERIZAÇÃO PRINCIPAL (SOMANDO APENAS O PERÍODO FILTRADO)
+// =========================================================================
 function render() {
   const client = getActiveClient();
   if (!client) return;
 
+  updateFilterLabel();
+
   const rate = parseFloat(document.getElementById('hourlyRate').value) || 0;
-  const bonus = parseFloat(document.getElementById('bonusAmount').value) || 0;
   const showInactiveEntries = document.getElementById('showInactiveEntries').checked;
+  const showInactiveBonuses = document.getElementById('showInactiveBonuses').checked;
   const showInactiveDiscounts = document.getElementById('showInactiveDiscounts').checked;
 
+  // 1. Turnos filtrados por data
+  const periodEntries = client.entries.filter(e => isDateInActiveFilter(e.date));
   const tbody = document.getElementById('entriesTableBody');
   tbody.innerHTML = '';
   let activeTotalMinutes = 0;
 
-  const visibleEntries = client.entries.filter(e => showInactiveEntries || e.active !== false);
+  periodEntries.forEach(entry => {
+    if (entry.active !== false) {
+      activeTotalMinutes += entry.totalMinutes;
+    }
+  });
+
+  const visibleEntries = periodEntries.filter(e => showInactiveEntries || e.active !== false);
 
   if (visibleEntries.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="p-6 text-center text-slate-500 text-xs">
-          Nenhum turno visível para <strong>${escapeHtml(client.name)}</strong>.
+          Nenhum turno encontrado no período selecionado para <strong>${escapeHtml(client.name)}</strong>.
         </td>
       </tr>
     `;
   } else {
     visibleEntries.forEach(entry => {
       const isActive = entry.active !== false;
-      if (isActive) {
-        activeTotalMinutes += entry.totalMinutes;
-      }
       const hours = (entry.totalMinutes / 60);
       const entryValue = hours * rate;
 
@@ -509,27 +764,86 @@ function render() {
     });
   }
 
+  // 2. Bonificações filtradas por data
+  const periodBonuses = (client.bonuses || []).filter(b => isDateInActiveFilter(b.date));
+  const bBody = document.getElementById('bonusesTableBody');
+  bBody.innerHTML = '';
+  let activeTotalBonuses = 0;
+
+  periodBonuses.forEach(bns => {
+    if (bns.active !== false) {
+      activeTotalBonuses += bns.amount;
+    }
+  });
+
+  const visibleBonuses = periodBonuses.filter(b => showInactiveBonuses || b.active !== false);
+
+  if (visibleBonuses.length === 0) {
+    bBody.innerHTML = `
+      <tr>
+        <td colspan="4" class="p-5 text-center text-slate-500 text-xs">
+          Nenhuma bonificação encontrada no período selecionado para <strong>${escapeHtml(client.name)}</strong>.
+        </td>
+      </tr>
+    `;
+  } else {
+    visibleBonuses.forEach(bns => {
+      const isActive = bns.active !== false;
+      const tr = document.createElement('tr');
+      tr.className = isActive
+        ? 'hover:bg-slate-750 transition'
+        : 'bg-slate-900/60 opacity-60 transition';
+
+      tr.innerHTML = `
+        <td class="p-3 font-medium whitespace-nowrap align-top">
+          <div class="flex items-center gap-2">
+            <span class="${!isActive ? 'line-through text-slate-500' : ''}">${formatDate(bns.date)}</span>
+            ${!isActive ? '<span class="text-[10px] uppercase bg-amber-950 text-amber-300 border border-amber-700/60 px-1.5 py-0.5 rounded">Inativo</span>' : ''}
+          </div>
+        </td>
+        <td class="p-3 align-top">
+          <div class="font-semibold ${isActive ? 'text-emerald-200' : 'line-through text-slate-500'}">${escapeHtml(bns.reason)}</div>
+          ${bns.details ? `<div class="text-xs text-slate-400 mt-0.5 ${!isActive ? 'line-through' : ''}">${escapeHtml(bns.details)}</div>` : ''}
+        </td>
+        <td class="p-3 text-right font-semibold whitespace-nowrap align-top ${isActive ? 'text-emerald-400' : 'line-through text-slate-500'}">+ ${formatMoney(bns.amount)}</td>
+        <td class="p-3 text-right whitespace-nowrap align-top space-x-1">
+          <button onclick="editBonus(${bns.id})" title="Editar bonificação" class="bg-slate-700 hover:bg-amber-600 text-slate-200 hover:text-white px-2 py-1 rounded text-xs transition">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+          <button onclick="toggleBonusStatus(${bns.id})" title="${isActive ? 'Inativar bonificação (não entra na soma)' : 'Reativar bonificação'}" class="${isActive ? 'bg-slate-700 hover:bg-rose-600 text-slate-200 hover:text-white' : 'bg-emerald-700 hover:bg-emerald-600 text-white'} px-2 py-1 rounded text-xs transition">
+            <i class="fa-solid ${isActive ? 'fa-ban' : 'fa-rotate-left'}"></i>
+          </button>
+        </td>
+      `;
+      bBody.appendChild(tr);
+    });
+  }
+
+  // 3. Descontos filtrados por data
+  const periodDiscounts = (client.discounts || []).filter(d => isDateInActiveFilter(d.date));
   const dBody = document.getElementById('discountsTableBody');
   dBody.innerHTML = '';
   let activeTotalDiscounts = 0;
 
-  const visibleDiscounts = client.discounts.filter(d => showInactiveDiscounts || d.active !== false);
+  periodDiscounts.forEach(disc => {
+    if (disc.active !== false) {
+      activeTotalDiscounts += disc.amount;
+    }
+  });
+
+  const visibleDiscounts = periodDiscounts.filter(d => showInactiveDiscounts || d.active !== false);
 
   if (visibleDiscounts.length === 0) {
     dBody.innerHTML = `
       <tr>
         <td colspan="4" class="p-5 text-center text-slate-500 text-xs">
-          Nenhum desconto visível para <strong>${escapeHtml(client.name)}</strong>.
+          Nenhum desconto encontrado no período selecionado para <strong>${escapeHtml(client.name)}</strong>.
         </td>
       </tr>
     `;
   } else {
     visibleDiscounts.forEach(disc => {
       const isActive = disc.active !== false;
-      if (isActive) {
-        activeTotalDiscounts += disc.amount;
-      }
-
       const tr = document.createElement('tr');
       tr.className = isActive
         ? 'hover:bg-slate-750 transition'
@@ -562,7 +876,7 @@ function render() {
 
   const totalHoursDecimal = activeTotalMinutes / 60;
   const grossHoursValue = totalHoursDecimal * rate;
-  const grossWithBonus = grossHoursValue + bonus;
+  const grossWithBonus = grossHoursValue + activeTotalBonuses;
   const finalNetPay = grossWithBonus - activeTotalDiscounts;
 
   document.getElementById('cardTotalHours').innerText = formatMinutes(activeTotalMinutes);
@@ -576,28 +890,31 @@ function render() {
     : 'text-xl sm:text-2xl font-bold text-white mt-1';
 }
 
+// =========================================================================
+// RELATÓRIO / PDF (SOMENTE ITENS ATIVOS DO PERÍODO FILTRADO)
+// =========================================================================
 function openReportModal() {
   saveCurrentClientData();
   const client = getActiveClient();
   if (!client) return;
 
   const rate = client.hourlyRate;
-  const bonus = client.bonusAmount;
 
   document.getElementById('modalReportTitle').innerText = client.reportTitle || 'Relatório de Horas';
   document.getElementById('modalClientName').innerText = 'Cliente / Projeto: ' + client.name;
   document.getElementById('modalWorkerName').innerText = 'Profissional: ' + (client.workerName || 'Não especificado');
+  document.getElementById('modalPeriodLabel').innerText = getFilterDescription();
   document.getElementById('modalSignatureWorker').innerText = 'Assinatura: ' + (client.workerName || 'Profissional');
   document.getElementById('modalSignatureClient').innerText = 'Contratante: ' + client.name;
   document.getElementById('modalDate').innerText = new Date().toLocaleDateString('pt-BR');
 
-  const activeEntries = client.entries.filter(e => e.active !== false);
+  const activeEntries = client.entries.filter(e => e.active !== false && isDateInActiveFilter(e.date));
   const modalTbody = document.getElementById('modalTableBody');
   modalTbody.innerHTML = '';
   let grandTotalMinutes = 0;
 
   if (activeEntries.length === 0) {
-    modalTbody.innerHTML = `<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Nenhum turno ativo registrado.</td></tr>`;
+    modalTbody.innerHTML = `<tr><td colspan="5" class="py-3 px-3 text-center text-slate-400">Nenhum turno ativo no período selecionado.</td></tr>`;
   } else {
     activeEntries.forEach(entry => {
       grandTotalMinutes += entry.totalMinutes;
@@ -619,7 +936,32 @@ function openReportModal() {
     });
   }
 
-  const activeDiscounts = (client.discounts || []).filter(d => d.active !== false);
+  const activeBonuses = (client.bonuses || []).filter(b => b.active !== false && isDateInActiveFilter(b.date));
+  const bonusesSection = document.getElementById('modalBonusesSection');
+  const modalBonusesBody = document.getElementById('modalBonusesBody');
+  modalBonusesBody.innerHTML = '';
+  let totalBonuses = 0;
+
+  if (activeBonuses.length > 0) {
+    bonusesSection.classList.remove('hidden');
+    activeBonuses.forEach(bns => {
+      totalBonuses += bns.amount;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="py-2 px-3 align-top">${formatDate(bns.date)}</td>
+        <td class="py-2 px-3 align-top">
+          <div class="font-semibold text-slate-800">${escapeHtml(bns.reason)}</div>
+          ${bns.details ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(bns.details)}</div>` : ''}
+        </td>
+        <td class="py-2 px-3 text-right font-semibold text-emerald-700 align-top">+ ${formatMoney(bns.amount)}</td>
+      `;
+      modalBonusesBody.appendChild(tr);
+    });
+  } else {
+    bonusesSection.classList.add('hidden');
+  }
+
+  const activeDiscounts = (client.discounts || []).filter(d => d.active !== false && isDateInActiveFilter(d.date));
   const discountsSection = document.getElementById('modalDiscountsSection');
   const modalDiscountsBody = document.getElementById('modalDiscountsBody');
   modalDiscountsBody.innerHTML = '';
@@ -646,12 +988,12 @@ function openReportModal() {
 
   const totalHoursDecimal = grandTotalMinutes / 60;
   const grossValue = totalHoursDecimal * rate;
-  const finalPay = grossValue + bonus - totalDiscounts;
+  const finalPay = grossValue + totalBonuses - totalDiscounts;
 
   document.getElementById('modalHourlyRate').innerText = formatMoney(rate);
   document.getElementById('modalTotalHours').innerText = formatMinutes(grandTotalMinutes);
   document.getElementById('modalGross').innerText = formatMoney(grossValue);
-  document.getElementById('modalBonus').innerText = formatMoney(bonus);
+  document.getElementById('modalBonus').innerText = `+ ${formatMoney(totalBonuses)}`;
   document.getElementById('modalDiscountsTotal').innerText = `- ${formatMoney(totalDiscounts)}`;
 
   const modalFinalEl = document.getElementById('modalFinalPay');
